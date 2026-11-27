@@ -1,0 +1,11 @@
+event_id,timestamp,username,source_ip,action
+EVT-001,2026-11-27T14:00:00Z,ana,192.0.2.10,login_failed
+EVT-002,2026-11-27T14:00:30Z,ana,192.0.2.10,login_failed
+EVT-003,2026-11-27T14:00:45Z,luis,198.51.100.20,login_failed
+EVT-004,2026-11-27T14:01:00Z,ana,192.0.2.10,login_failed
+EVT-005,2026-11-27T14:01:30Z,ana,192.0.2.10,login_failed
+EVT-006,2026-11-27T14:01:45Z,luis,198.51.100.20,login_success
+EVT-007,2026-11-27T14:02:00Z,ana,192.0.2.10,login_failed
+EVT-008,2026-11-27T14:02:10Z,ana,192.0.2.10,login_failed
+EVT-009,2026-11-27T14:03:00Z,maria,203.0.113.11,login_success
+EVT-010,2026-11-27T14:09:00Z,ana,192.0.2.10,login_success
