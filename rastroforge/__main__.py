@@ -15,19 +15,32 @@ def main() -> int:
     )
     parser.add_argument("--input", type=Path, required=True, help="CSV log file")
     parser.add_argument(
-        "--threshold", type=int, default=5, help="Failed login count (default: 5)"
+        "--threshold", type=int, default=5, help="Failed login count per user+IP (default: 5)"
+    )
+    parser.add_argument(
+        "--spray-min-users",
+        type=int,
+        default=5,
+        help="Minimum distinct usernames per IP for password spraying (default: 5)",
     )
     parser.add_argument(
         "--window-seconds",
         type=int,
         default=300,
-        help="Detection window (default: 300)",
+        help="Detection window in seconds (default: 300)",
     )
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--output", type=Path, help="Optional path to save JSON report")
     args = parser.parse_args()
 
     try:
+        if args.threshold < 2:
+            raise ValueError("--threshold must be at least 2")
+        if args.spray_min_users < 2:
+            raise ValueError("--spray-min-users must be at least 2")
+        if args.window_seconds < 1:
+            raise ValueError("--window-seconds must be a positive integer")
+
         events = read_csv_events(args.input)
 
         alerts = detect_failed_logins(
@@ -35,7 +48,7 @@ def main() -> int:
         )
 
         spray_alerts = detect_password_spraying(
-            events, min_users=5, window_seconds=args.window_seconds
+            events, min_users=args.spray_min_users, window_seconds=args.window_seconds
         )
 
         alerts.extend(spray_alerts)

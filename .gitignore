@@ -8,6 +8,8 @@ htmlcov/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 reports/
 .idea/
 .vscode/

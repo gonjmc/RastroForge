@@ -25,7 +25,7 @@ def parse_event(row: dict[str, str], line_number: int) -> AuthEvent:
         if action not in VALID_ACTIONS:
             raise ValueError(f"unsupported action: {action!r}")
 
-        ipaddress.ip_address(source_ip)
+        canonical_ip = str(ipaddress.ip_address(source_ip))
         timestamp = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
         if timestamp.tzinfo is None or timestamp.utcoffset() is None:
             raise ValueError("timestamps must include a timezone (for example Z)")
@@ -34,7 +34,7 @@ def parse_event(row: dict[str, str], line_number: int) -> AuthEvent:
             event_id=event_id,
             timestamp=timestamp.astimezone(timezone.utc),
             username=username,
-            source_ip=source_ip,
+            source_ip=canonical_ip,
             action=action,
         )
     except (AttributeError, KeyError, TypeError, ValueError) as exc:

@@ -35,6 +35,12 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "empty"):
             self.load("")
 
+    def test_ipv6_is_canonicalized(self):
+        rows = self.load(
+            HEADER + "1,2026-11-27T14:00:00Z,ana,2001:0db8:0000:0000::1,login_failed\n"
+        )
+        self.assertEqual(rows[0].source_ip, "2001:db8::1")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,46 +1,73 @@
 # RastroForge
 
-**RastroForge** is an educational security event analysis project built as a software development + cybersecurity portfolio piece.
+[![Python tests](https://github.com/gonjmc/RastroForge/actions/workflows/tests.yml/badge.svg)](https://github.com/gonjmc/RastroForge/actions/workflows/tests.yml)
+
+**RastroForge** is an educational security event analysis CLI built in Python (standard library only, zero runtime dependencies) as a software development + cybersecurity / Blue Team portfolio project.
 
 > Status: **v0.1 — CLI detection engine**. This is not a production SIEM and does not prove that an attack took place.
 
+## Detection rules & MITRE ATT&CK mapping
+
+| Rule ID | Detection | MITRE ATT&CK | Default threshold |
+| :--- | :--- | :---: | :--- |
+| `AUTH-001` | Multiple failed logins for the same `username` + `source_ip` in a sliding window | `T1110` (Brute Force) | `>= 5` failures / 300s |
+| `AUTH-002` | Failed logins from a single `source_ip` targeting multiple distinct accounts | `T1110.003` (Password Spraying) | `>= 5` distinct users / 300s |
+
+*MITRE ATT&CK mappings represent possible indicators for analyst triage, not confirmed incidents.*
+
 ## What it does today
 
-- Reads sample authentication events from a **CSV** file.
-- Validates input fields, timestamps with timezones, and IP addresses.
-- Detects **5 or more failed logins** for the same username and source IP within a **5-minute sliding window**.
-- Deduplicates repeated event IDs, sorts out-of-order events, and groups alerts by burst.
-- Emits human-readable output or structured **JSON**, including the exact event IDs supporting each alert.
-- Associates this rule with **MITRE ATT&CK T1110** (Brute Force), as a *possible* mapping, not a confirmed attack.
-- Includes automated tests and a GitHub Actions workflow.
+- Reads authentication events from a **CSV** file and validates schema, required fields, ISO 8601 timestamps with timezones (normalized to UTC), and IP addresses.
+- **Canonicalizes IP addresses** (including IPv6 compressed forms) to prevent threshold evasion via equivalent representations.
+- Deduplicates repeated `event_id` values, raises errors on conflicting IDs, sorts out-of-order events, and emits one alert per continuous burst.
+- Outputs human-readable summaries or structured **JSON** reports preserving the exact `event_ids` behind every alert.
+- Runs automated unit/integration tests across Python **3.10–3.13** and **Bandit SAST** in GitHub Actions.
 
 ## Quick start
 
-Requires **Python 3.10+**. No external Python dependencies for v0.1.
+Requires **Python 3.10+**. Zero external runtime dependencies.
 
 From the repository root:
 
 ```bash
-python -m rastroforge --input data/demo_events.csv
+python -m rastroforge --input data/security_test.csv
 ```
 
 Expected output:
 
 ```text
-RastroForge v0.1 | analyzed 10 events | 1 alerts
+RastroForge v0.1 | analyzed 10 events | 2 alerts
 [MEDIUM] Multiple failed login attempts: user=ana, ip=192.0.2.10, failures=5, MITRE=T1110
+[MEDIUM] Failed logins across multiple accounts: user=multiple-users, ip=198.51.100.20, failures=5, MITRE=T1110.003
 ```
 
-Get a JSON report in a file:
+Generate a structured JSON report:
 
 ```bash
-python -m rastroforge --input data/demo_events.csv --format json --output reports/demo.json
+python -m rastroforge --input data/security_test.csv --format json --output reports/demo.json
 ```
 
-Adjust detection rules from the command line:
+Sample JSON alert (`AUTH-002` — Password Spraying):
+
+```json
+{
+  "rule_id": "AUTH-002",
+  "title": "Failed logins across multiple accounts",
+  "severity": "medium",
+  "username": "multiple-users",
+  "source_ip": "198.51.100.20",
+  "first_seen": "2026-11-27T15:32:00Z",
+  "last_seen": "2026-11-27T15:32:20Z",
+  "event_ids": ["TEST-006", "TEST-007", "TEST-008", "TEST-009", "TEST-010"],
+  "mitre_attack_technique": "T1110.003",
+  "failure_count": 5
+}
+```
+
+Adjust detection parameters from the CLI:
 
 ```bash
-python -m rastroforge --input data/demo_events.csv --threshold 4 --window-seconds 180
+python -m rastroforge --input data/security_test.csv --threshold 4 --spray-min-users 4 --window-seconds 180
 ```
 
 ### Run tests
@@ -55,16 +82,16 @@ Windows PowerShell: use `py` in place of `python` if necessary.
 
 CSV columns: `event_id,timestamp,username,source_ip,action`
 
-Allowed actions: `login_failed`, `login_success`. Timestamps must be ISO 8601 with a timezone (e.g. `Z` or `+01:00`).
-
-Sample files use reserved documentation IP ranges (RFC 5737) and fictitious users. Do not upload real logs containing personal information or credentials to a public repository.
+- Allowed actions: `login_failed`, `login_success`.
+- Timestamps must be ISO 8601 with an explicit timezone (e.g. `Z` or `+01:00`).
+- `username` correlation is **case-sensitive by design** to preserve exact log fidelity and deterministic `alert_id` hashes.
+- Sample files use reserved documentation IP ranges (RFC 5737) and fictitious users. Do not upload real logs containing personal information or credentials to a public repository.
 
 ## Design decisions
 
-- **Why start with Python and the standard library?** Keep the first milestone small and fully understandable.
-- **Why group by user and IP?** It provides a simple, explainable detection rule. It will not catch all forms of brute force and may flag legitimate failures.
-- **Why preserve event IDs?** A reviewer can inspect the evidence behind every alert.
-- **Why only one alert per burst?** Prevent repeated overlapping alerts from one continuous series of failures.
+- **Zero external runtime dependencies:** keeps the attack surface minimal and every line fully auditable.
+- **Canonicalized IPs & preserved `event_ids`:** prevents IPv6 representation bypasses and lets an analyst inspect the exact evidence behind every alert.
+- **One alert per burst:** avoids alert fatigue from overlapping sliding windows during a single continuous failure sequence.
 
 ## Planned architecture
 
@@ -76,9 +103,9 @@ React UI -> FastAPI -> Detection engine -> PostgreSQL
 
 Upcoming milestones: FastAPI endpoints, PostgreSQL, React dashboard, Docker Compose, more event sources and detection rules. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Important scope
+## Security & scope
 
-Use this project only with simulated events or logs you own or are authorized to analyze. It is not a real-time monitoring agent or an attack tool.
+Use this project only with simulated events or logs you own or are authorized to analyze. It is not a real-time monitoring agent or an attack tool. See [SECURITY.md](SECURITY.md) for responsible disclosure and threat model details.
 
 ## License
 
